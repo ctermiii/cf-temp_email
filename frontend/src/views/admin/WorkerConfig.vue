@@ -1,6 +1,5 @@
 <script setup>
 import { onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n'
 
 import { useGlobalState } from '../../store'
 import { api } from '../../api'
@@ -35,7 +34,7 @@ onMounted(async () => {
 <style scoped>
 .center {
     display: flex;
-    text-align: left;
+    text-align: start;
     place-items: center;
     justify-content: center;
 }

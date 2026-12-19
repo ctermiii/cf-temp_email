@@ -12,9 +12,14 @@
     ![worker1](/ui_install/worker-1.png)
     ![worker2](/ui_install/worker-2.png)
 
-3. Go back to `Workers & Pages`, find the worker you just created, click `Settings` -> `Runtime`, modify `Compatibility flags`, manually add `nodejs_compat`, and the compatibility date also needs to be later than the date shown in the image.
+3. Go back to `Workers & Pages`, find the Worker you just created, click `Settings` -> `Runtime`, and check its compatibility date.
 
     ![worker-runtime](/ui_install/worker-runtime.png)
+
+    > [!NOTE]
+    > For a compatibility date of `2026-08-04` or later, Cloudflare enables Node.js compatibility by default, so you do not need to add `nodejs_compat` manually. If an existing Worker uses an earlier compatibility date, update the date after testing or keep adding `nodejs_compat` manually. Existing configurations do not need to remove the flag.
+    >
+    > With an earlier compatibility date and no flag, common errors include `No such module "path"` and `No such module "node:stream"`, and the frontend may only show `Network Error`. See [Cloudflare Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/).
 
 4. Download [worker.js](https://github.com/dreamhunter2333/cloudflare_temp_email/releases/latest/download/worker.js)
 
@@ -23,7 +28,7 @@
     > [!NOTE]
     > To upload, first click Explorer in the left menu,
     > then right-click in the file list window and find `Upload` in the context menu,
-    > please refer to the screenshots below
+    > please refer to the screenshots below. Do not manually create a path such as `\worker.js` in the editor. If saving fails with `No file system handle registered (\worker.js)`, go back to the Explorer file list, right-click upload the root `worker.js`, and then click `Deploy`.
     >
     > Reference: [issues156](https://github.com/dreamhunter2333/cloudflare_temp_email/issues/156#issuecomment-2079453822)
 
@@ -53,10 +58,12 @@
     | `ENABLE_USER_CREATE_EMAIL` | Text/JSON   | Whether to allow users to create emails, not allowed if not configured | `true`                               |
     | `ENABLE_USER_DELETE_EMAIL` | Text/JSON   | Whether to allow users to delete emails, not allowed if not configured | `true`                               |
 
+    Generate a random `JWT_SECRET` with `openssl rand -hex 32`. Use your own `ADMIN_PASSWORDS` if you enable admin-password access.
+
 7. Click `Settings` -> `Bindings`, click `Add Binding`, enter the name as shown, select the D1 database you just created, and click `Add Binding`
 
     > [!NOTE] Important
-    > Note that the binding name for `D1 Database` here must be `DB`
+    > Note that the binding name for `D1 Database` here must be `DB` in uppercase. If the binding is named `db`, `DATABASE`, or anything else, `/open_api/settings` and `/admin/*` will fail; common frontend symptoms are the `map` initialization error or `Network Error`.
 
     ![worker-bindings](/ui_install/worker-bindings.png)
 
@@ -70,6 +77,8 @@
     > Open the `worker` `url`, if it displays `OK`, the deployment is successful
     >
     > Open `/health_check`, if it displays `OK`, the deployment is successful
+    >
+    > Open `/open_api/settings`; if it returns JSON, the public settings endpoint required by the frontend is working. Check this before deploying Pages.
 
     ![worker3](/ui_install/worker-3.png)
 
@@ -105,3 +114,7 @@
 
     > [!NOTE]
     > Select `cron` expression, enter `0 0 * * *` (this expression means run daily at midnight), click `Add` to add. Please adjust this expression according to your needs.
+    >
+    > Enabling auto cleanup in the admin page is not enough by itself. You must add a Cron Trigger so the Worker's `scheduled` event actually runs. When D1 reaches its size limit, writes fail with `D1_ERROR: Exceeded maximum DB size`, new mails cannot be stored, and the symptom is "mail suddenly stops arriving; deleting a few mails makes it work again".
+
+Before testing incoming mail, set up Email Routing and direct the catch-all rule to the deployed Worker. [Email Routing](../email-routing)

@@ -64,6 +64,9 @@ services:
 | `imap_tls_key` | empty | IMAP TLS private key file path (PEM) |
 | `imap_cache_size` | `500` | Max cached messages per mailbox |
 | `imap_http_timeout` | `30.0` | Backend HTTP request timeout (seconds) |
+| `imap_flag_db_path` | `data/imap_flags.db` | SQLite file storing IMAP flags (e.g. `\Seen`) so `STORE` (mark as read) survives client reconnects. Mount a volume over its parent directory so it persists across container restarts |
+
+For a private site, set `basic_password` in the proxy to a site password configured in the Worker’s `PASSWORDS`. For IMAP address-password login, the proxy expects the lowercase hexadecimal SHA-256 digest of the mailbox password. Use the Address JWT when global Turnstile is enabled.
 
 ## Enabling STARTTLS
 
@@ -96,7 +99,7 @@ Two login methods are supported:
 | Method | Username | Password | Description |
 |--------|----------|----------|-------------|
 | JWT Credential | Email address | JWT token | Address credential from frontend, direct authentication |
-| Address+Password | Email address | Address password | Verified via backend `/api/address_login` |
+| Address+Password | Email address | Lowercase hexadecimal SHA-256 digest of the mailbox password | Verified via backend `/api/address_login` |
 
 The system automatically detects the password format: a three-segment string starting with `eyJ` is treated as a JWT; otherwise it is treated as a password and verified via the backend.
 
@@ -104,6 +107,6 @@ The system automatically detects the password format: a three-segment string sta
 
 Download [Thunderbird](https://www.thunderbird.net/en-US/)
 
-For password, enter the `email address credential` or `email address password`
+Enter the Address JWT or the lowercase hexadecimal SHA-256 digest of the mailbox password.
 
 ![imap](/feature/imap.png)

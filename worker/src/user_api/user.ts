@@ -2,10 +2,11 @@ import { Context } from 'hono';
 import { Jwt } from 'hono/utils/jwt'
 
 import i18n from '../i18n';
-import utils, { checkCfTurnstile, getJsonSetting, checkUserPassword, getUserRoles, getStringValue } from "../utils"
+import utils, { checkCfTurnstile, getJsonSetting, checkUserPassword, getUserRoles, getStringValue, getMailDomain, includesDomain } from "../utils"
 import { CONSTANTS } from "../constants";
 import { GeoData, UserInfo, UserSettings } from "../models";
 import { sendMail } from "../mails_api/send_mail_api";
+import { timingSafeEqualStrings } from "../utils/crypto";
 
 export default {
     verifyCode: async (c: Context<HonoCustomType>) => {
@@ -20,10 +21,10 @@ export default {
         const value = await getJsonSetting(c, CONSTANTS.USER_SETTINGS_KEY);
         const settings = new UserSettings(value)
         // check mail domain allow list
-        const mailDomain = email.split("@")[1];
+        const mailDomain = getMailDomain(email);
         if (settings.enableMailAllowList
             && settings.mailAllowList
-            && !settings.mailAllowList.includes(mailDomain)
+            && !includesDomain(settings.mailAllowList, mailDomain)
         ) {
             return c.text(`${msgs.UserMailDomainMustInMsg} ${JSON.stringify(settings.mailAllowList, null, 2)}`, 400)
         }
@@ -95,10 +96,10 @@ export default {
             return c.text(msgs.InvalidVerifyCodeMsg, 400)
         }
         // check mail domain allow list
-        const mailDomain = email.split("@")[1];
+        const mailDomain = getMailDomain(email);
         if (settings.enableMailAllowList
             && settings.mailAllowList
-            && !settings.mailAllowList.includes(mailDomain)
+            && !includesDomain(settings.mailAllowList, mailDomain)
         ) {
             return c.text(`${msgs.UserMailDomainMustInMsg} ${JSON.stringify(settings.mailAllowList, null, 2)}`, 400)
         }
@@ -184,7 +185,7 @@ export default {
     login: async (c: Context<HonoCustomType>) => {
         const { email, password, cf_token } = await c.req.json();
         const msgs = i18n.getMessagesbyContext(c);
-        if (!email || !password) return c.text(msgs.InvalidEmailOrPasswordMsg, 400);
+        if (!email || typeof password !== 'string' || !password) return c.text(msgs.InvalidEmailOrPasswordMsg, 400);
         // check cf turnstile if global turnstile is enabled
         if (utils.isGlobalTurnstileEnabled(c)) {
             try {
@@ -195,12 +196,12 @@ export default {
         }
         const { id: user_id, password: dbPassword } = await c.env.DB.prepare(
             `SELECT id, password FROM users where user_email = ?`
-        ).bind(email).first() || {};
+        ).bind(email).first<{ id: number; password: string }>() || {};
         if (!dbPassword) {
             return c.text(msgs.UserNotFoundMsg, 400)
         }
         // TODO: need check password use random salt
-        if (dbPassword != password) {
+        if (!timingSafeEqualStrings(dbPassword, password)) {
             return c.text(msgs.InvalidEmailOrPasswordMsg, 400)
         }
         // create jwt
